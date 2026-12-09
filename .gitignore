@@ -1,0 +1,160 @@
+
+# ==============================
+# PYTHON
+# ==============================
+
+# Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+
+# Type checking and linting
+.mypy_cache/
+.pyright/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Django
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+media/
+
+# FastAPI / Flask
+instance/
+
+# ==============================
+# REACT / NODE.JS
+# ==============================
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+coverage/
+
+# Vite
+.vite/
+
+# React
+*.tsbuildinfo
+
+# Package managers
+.npm/
+.pnpm-store/
+.yarn/
+
+# ==============================
+# ENVIRONMENT VARIABLES
+# ==============================
+
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# ==============================
+# IDE / EDITORS
+# ==============================
+
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# ==============================
+# LOGS
+# ==============================
+
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# ==============================
+# TEMPORARY FILES
+# ==============================
+
+tmp/
+temp/
+.cache/
+*.tmp
+*.bak
+
+# ==============================
+# DATABASE / LOCAL DATA
+# ==============================
+
+*.sqlite3
+*.db
+
+# ==============================
+# DOCKER / LOCAL OVERRIDES
+# ==============================
+
+docker-compose.override.yml
+
+# Generated data
+data/temporary/
+outputs/
+*.parquet
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# React
+node_modules/
+frontend/dist/
+frontend/build/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Temporary frontend copies
+frontend/src_1/
+
+# OS
+.DS_Store
+Thumbs.db

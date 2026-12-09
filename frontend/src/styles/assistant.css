@@ -1,0 +1,81 @@
+/* Yra — floating AI assistant */
+.yra-launcher { position: fixed; right: clamp(16px, 2.4vw, 28px); bottom: clamp(16px, 2.4vw, 28px); z-index: 70; display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 22px 0 10px; border: 0; border-radius: 999px; background: var(--navy); color: #fff; font-size: 15px; font-weight: 750; letter-spacing: -.01em; box-shadow: 0 14px 34px rgba(23, 28, 54, .36), inset 0 0 0 1px rgba(165, 180, 252, .28); transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), padding var(--dur-2) var(--ease); }
+.yra-launcher:hover { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(23, 28, 54, .44), inset 0 0 0 1px rgba(165, 180, 252, .5); }
+.yra-launcher:focus-visible { outline: 3px solid var(--lavender); outline-offset: 3px; }
+.yra-launcher[data-open="true"] { padding: 0 10px; }
+.yra-launcher[data-open="true"] .yra-launcher-label { display: none; }
+.yra-glyph { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(145deg, var(--indigo), #7b72ff); color: #fff; }
+.yra-orbit { position: absolute; inset: -5px; border-radius: 50%; border: 1px solid rgba(165, 180, 252, .45); animation: yra-spin 7s linear infinite; }
+.yra-orbit i { position: absolute; top: -3px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--lavender); }
+@keyframes yra-spin { to { transform: rotate(360deg); } }
+
+.yra-hint { position: fixed; right: clamp(16px, 2.4vw, 28px); bottom: calc(clamp(16px, 2.4vw, 28px) + 68px); z-index: 70; padding: 9px 14px; border-radius: 12px 12px 4px 12px; background: var(--surface); border: 1px solid var(--line-strong); color: var(--ink); font-size: 13.5px; font-weight: 600; box-shadow: var(--shadow-2); animation: yra-hint .35s var(--ease); }
+@keyframes yra-hint { from { opacity: 0; transform: translateY(6px); } }
+
+.yra-panel { position: fixed; right: clamp(16px, 2.4vw, 28px); bottom: calc(clamp(16px, 2.4vw, 28px) + 68px); z-index: 70; display: flex; flex-direction: column; width: min(420px, calc(100vw - 32px)); height: min(620px, calc(100dvh - 110px)); background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow-3); overflow: hidden; transform-origin: bottom right; animation: yra-in .26s var(--ease); }
+@keyframes yra-in { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+
+.yra-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 12px 12px 16px; background: var(--navy); color: #fff; }
+.yra-head .icon-btn { color: #c4cbe8; }
+.yra-head .icon-btn:hover { background: rgba(165, 180, 252, .14); color: #fff; border-color: transparent; }
+.yra-head-text { display: grid; flex: 1; min-width: 0; }
+.yra-head-text strong { font-size: 16px; letter-spacing: -.01em; }
+.yra-head-text span { font-size: 12.5px; color: #aeb7dd; }
+.yra-avatar { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(145deg, var(--indigo), #7b72ff); color: #fff; }
+.yra-avatar.is-sm { width: 26px; height: 26px; }
+
+.yra-ctx { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.yra-ctx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.yra-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 14px; align-content: start; padding: 16px; scroll-padding-top: 8px; }
+.yra-msg { display: flex; gap: 8px; align-items: flex-start; min-width: 0; animation: yra-msg .3s var(--ease) both; }
+@keyframes yra-msg { from { opacity: 0; transform: translateY(8px); } }
+.yra-msg.is-user { justify-content: flex-end; }
+.yra-bubble { max-width: 88%; padding: 11px 14px; border-radius: 4px 16px 16px 16px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.yra-bubble strong { display: block; font-size: 15px; letter-spacing: -.01em; }
+.yra-bubble p { margin: 6px 0 0; color: var(--ink-2); }
+.is-user .yra-bubble { background: var(--indigo); border-color: var(--indigo); color: #fff; border-radius: 16px 4px 16px 16px; white-space: pre-wrap; }
+.yra-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 0 34px; padding: 0; }
+.yra-typing { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--indigo); animation: yra-dot 1.2s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes yra-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.yra-error { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--danger-bg); border: 1px solid #fecdd3; color: var(--danger); font-size: 13.5px; }
+.yra-error span { flex: 1; min-width: 140px; overflow-wrap: anywhere; }
+
+/* Structured answers, compact version of the workspace report */
+.yra-msg.is-report { display: grid; grid-template-columns: 26px minmax(0, 1fr); }
+.yra-report { min-width: 0; padding: 12px; border-radius: 4px 16px 16px 16px; background: var(--surface); border: 1px solid var(--line); }
+.yra-report .report-body { padding: 0; gap: 12px; }
+.yra-report .text-block { max-width: none; font-size: 14px; line-height: 1.65; }
+.yra-report .metric-grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.yra-report .metric { padding: 12px 14px; }
+.yra-report .metric-value { font-size: 22px; }
+.yra-report .chart-body { height: 230px; padding: 0 6px 8px 0; }
+.yra-report .data-head { padding: 12px 12px 8px; }
+.yra-report .table-scroll { max-height: 230px; margin: 0 10px 10px; }
+.yra-report .tool-btn span { display: none; }
+.yra-report .tool-btn { padding: 0 9px; }
+
+.yra-form { flex: none; display: flex; align-items: flex-end; gap: 8px; margin: 0 12px; padding: 8px 8px 8px 14px; border-radius: 16px; border: 1px solid var(--line-strong); background: var(--surface); transition: border-color var(--dur-2), box-shadow var(--dur-2); }
+.yra-form:focus-within { border-color: var(--indigo); box-shadow: 0 0 0 4px rgba(97, 85, 245, .12); }
+.yra-form textarea { flex: 1; min-width: 0; resize: none; border: 0; background: none; padding: 8px 0; max-height: 120px; color: var(--ink); font-size: 14.5px; line-height: 1.5; }
+.yra-form textarea:focus-visible { outline: none; }
+.yra-form textarea::placeholder { color: var(--faint); }
+.yra-send { width: 40px; min-height: 40px; padding: 0; border-radius: 12px; }
+.yra-foot { flex: none; margin: 6px 0 10px; text-align: center; font-size: 11.5px; color: var(--faint); }
+
+@media (max-width: 560px) {
+  .yra-panel { left: 0; right: 0; bottom: 0; width: auto; height: min(90dvh, calc(100dvh - 40px)); border-radius: 22px 22px 0 0; transform-origin: bottom center; }
+  .yra-launcher[data-open="true"] { display: none; }
+  .yra-launcher-label { display: none; }
+  .yra-launcher { padding: 0 9px; }
+  .yra-hint { max-width: calc(100vw - 100px); }
+  .yra-form textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yra-orbit, .dots i { animation: none; }
+  .yra-panel, .yra-msg, .yra-hint { animation: none; }
+  .yra-launcher { transition: none; }
+}

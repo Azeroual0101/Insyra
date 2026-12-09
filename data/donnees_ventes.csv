@@ -1,0 +1,21 @@
+﻿id_vente,date_vente,id_client,produit,categorie,quantite,prix_unitaire_mad,remise_pct,montant_total_mad,mode_paiement,ville
+V001,2026-10-01,C001,Ordinateur portable,Informatique,1,8500,0,8500.0,Carte bancaire,Casablanca
+V002,2026-10-01,C002,Souris sans fil,Accessoires,2,180,10,324.0,Espèces,Rabat
+V003,2026-10-02,C003,Clavier mécanique,Accessoires,1,650,0,650.0,Carte bancaire,Khouribga
+V004,2026-10-02,C004,Écran 24 pouces,Informatique,2,1450,5,2755.0,Virement,Marrakech
+V005,2026-10-03,C005,Casque audio,Audio,1,420,0,420.0,Carte bancaire,Fès
+V006,2026-10-03,C001,Disque SSD 1 To,Stockage,1,980,5,931.0,Carte bancaire,Casablanca
+V007,2026-10-04,C006,Webcam HD,Accessoires,3,290,0,870.0,Espèces,Béni Mellal
+V008,2026-10-05,C007,Imprimante multifonction,Périphériques,1,1750,10,1575.0,Virement,Tanger
+V009,2026-10-05,C008,Clé USB 128 Go,Stockage,4,120,0,480.0,Carte bancaire,Agadir
+V010,2026-10-06,C009,Routeur Wi-Fi,Réseau,1,560,5,532.0,Espèces,Rabat
+V011,2026-10-07,C002,Support ordinateur,Accessoires,2,210,0,420.0,Carte bancaire,Rabat
+V012,2026-10-08,C010,Ordinateur portable,Informatique,1,9200,7,8556.0,Virement,Casablanca
+V013,2026-10-09,C011,Écouteurs Bluetooth,Audio,2,350,0,700.0,Espèces,Meknès
+V014,2026-10-10,C012,Écran 27 pouces,Informatique,1,2300,5,2185.0,Carte bancaire,Marrakech
+V015,2026-10-11,C003,Tapis de souris,Accessoires,5,75,0,375.0,Espèces,Khouribga
+V016,2026-10-12,C013,Disque dur externe 2 To,Stockage,1,1150,10,1035.0,Virement,Oujda
+V017,2026-10-13,C014,Microphone USB,Audio,1,780,0,780.0,Carte bancaire,Tanger
+V018,2026-10-14,C005,Clavier mécanique,Accessoires,1,650,5,617.5,Carte bancaire,Fès
+V019,2026-10-15,C015,Onduleur,Périphériques,2,890,0,1780.0,Espèces,Béni Mellal
+V020,2026-10-16,C008,Routeur Wi-Fi,Réseau,2,560,5,1064.0,Virement,Agadir
