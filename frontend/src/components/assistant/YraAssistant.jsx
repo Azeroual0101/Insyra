@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import Icon from "../Icons";
 import DatasetMark from "../DatasetMark";
 import RecommendationCard from "./RecommendationCard";
+import YraMarkdown from "./YraMarkdown";
+import YraTable from "./YraTable";
 import { askAssistant } from "../../services/api";
 
 import "../../styles/assistant.css";
@@ -100,6 +102,8 @@ export default function YraAssistant({ dataset = "", datasetName = "", onSelectR
         content: res.message,
         datasetId: dataset,
         recommendations: res.recommendations,
+        responseType: res.response_type,
+        table: res.table,
       };
       setMessages((m) => [...m, assistantMessage]);
     } catch (e) {
@@ -173,7 +177,7 @@ export default function YraAssistant({ dataset = "", datasetName = "", onSelectR
           <div className="yra-body" ref={body}>
             <div className="yra-msg is-yra">
               <span className="yra-avatar is-sm" aria-hidden="true"><Icon name="nodes" size={14} /></span>
-              <div className="yra-bubble"><strong>{T.greeting}</strong><p>{T.intro}</p></div>
+              <div className="yra-bubble yra-greeting"><strong>{T.greeting}</strong><p>{T.intro}</p></div>
             </div>
 
             {!dataset && <p className="yra-dataset-notice" role="status">{T.selectDataset}</p>}
@@ -190,7 +194,8 @@ export default function YraAssistant({ dataset = "", datasetName = "", onSelectR
               <div key={m.id} className="yra-msg is-yra" data-last={i === last && !loading}>
                 <span className="yra-avatar is-sm" aria-hidden="true"><Icon name="nodes" size={14} /></span>
                 <div className="yra-answer">
-                  <div className="yra-bubble">{m.content}</div>
+                  {m.content.trim() && <div className="yra-bubble"><YraMarkdown>{m.content}</YraMarkdown></div>}
+                  {m.responseType === "table" && m.table && <YraTable table={m.table} />}
                   {m.recommendations.length > 0 && (
                     <section className="yra-recommendations" aria-label="Visualisations recommandées">
                       <h3>Visualisations recommandées</h3>

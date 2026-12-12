@@ -1,17 +1,4 @@
-from pydantic import BaseModel, Field
-from typing import Any
+"""Compatibility import: keep one source of truth for the assistant contract."""
+from schemas.response import AssistantResponse, AssistantTable, ChartRecommendation
 
-class ChartRecommendation(BaseModel):
-    title: str
-    chart_type: str
-    description: str
-    x_axis: str | None = None
-    y_axis: str | None = None
-    aggregation: str | None = None
-    reason: str
-
-class AssistantResponse(BaseModel):
-    message: str
-    recommendations: list[ChartRecommendation] = Field(
-        default_factory=list
-    )
+__all__ = ['AssistantResponse', 'AssistantTable', 'ChartRecommendation']

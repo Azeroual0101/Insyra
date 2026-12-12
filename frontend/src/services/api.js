@@ -53,13 +53,35 @@ export async function askAgent(message, datasetId) {
     const detail = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || data);
     throw new Error(detail || `Agent error (HTTP ${response.status}).`);
   }
-  const result = data.final_response ?? data;
-  if (!Array.isArray(result.blocks)) throw new Error("The response must contain a blocks list.");
+  const result = data?.final_response ?? data;
+  if (!result || !["success", "partial", "error"].includes(result.status) ||
+      !Array.isArray(result.blocks) || !Array.isArray(result.errors) ||
+      !result.errors.every((e) => e && typeof e.message === "string" && typeof e.code === "string") ||
+      !result.blocks.every(validBIBlock)) {
+    throw new Error("Invalid structured BI response.");
+  }
   return result;
 }
 
 
-// Dedicated Dashboard Assistant contract: message + recommendations.
+const CHART_TYPES = ["bar", "line", "scatter", "histogram", "boxplot", "pie"];
+const AGGREGATIONS = ["sum", "avg", "count", "min", "max", "none"];
+const isCell = (v) => v === null || typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v));
+const validTable = (t) => Boolean(t && Array.isArray(t.columns) && t.columns.length &&
+  t.columns.every((c) => typeof c === "string") && Array.isArray(t.rows) &&
+  t.rows.every((r) => Array.isArray(r) && r.length === t.columns.length && r.every(isCell)));
+function validBIBlock(b) {
+  if (!b) return false;
+  switch (b.type) {
+    case "text": return typeof b.content === "string";
+    case "metric": return typeof b.label === "string" && typeof b.value === "number" && Number.isFinite(b.value) && (b.unit == null || typeof b.unit === "string");
+    case "table": return validTable(b);
+    case "chart": return CHART_TYPES.includes(b.chart_type) && typeof b.title === "string" && typeof b.x_axis === "string" && typeof b.y_axis === "string" && Array.isArray(b.data) && b.data.every((r) => r && typeof r === "object" && !Array.isArray(r) && Object.values(r).every(isCell));
+    default: return false;
+  }
+}
+
+// Dedicated Dashboard Assistant contract, with optional typed table responses.
 export async function askAssistant(message, datasetId) {
   const response = await fetch(`${API}/api/dashboard-assistant/chat`, {
     method: "POST",
@@ -84,11 +106,35 @@ export async function askAssistant(message, datasetId) {
     throw new Error("La réponse doit contenir une liste de recommandations.");
   }
   const valid = result.recommendations.every((rec) => rec &&
-    typeof rec.title === "string" && typeof rec.chart_type === "string" &&
-    typeof rec.aggregation === "string" && typeof rec.reason === "string" &&
+    typeof rec.title === "string" && CHART_TYPES.includes(rec.chart_type) &&
+    AGGREGATIONS.includes(rec.aggregation) && typeof rec.reason === "string" &&
     (rec.x_axis == null || typeof rec.x_axis === "string") &&
     (rec.y_axis == null || typeof rec.y_axis === "string"));
   if (!valid) throw new Error("Une recommandation reçue est invalide.");
 
-  return { message: result.message, recommendations: result.recommendations };
+  // Legacy responses remain valid. New responses can explicitly carry a JSON table.
+  const responseType = result.response_type ?? (result.table != null ? "table" :
+    result.recommendations.length ? "recommendations" : "text");
+  if (!["text", "table", "recommendations"].includes(responseType)) {
+    throw new Error("Type de réponse du Dashboard Assistant inconnu.");
+  }
+  const table = result.table ?? null;
+  if (responseType === "table" && table === null) {
+    throw new Error("La réponse de type table doit contenir un tableau.");
+  }
+  if (table !== null && responseType !== "table") {
+    throw new Error("Un tableau structuré nécessite le type de réponse table.");
+  }
+  if (table !== null) {
+    if (!validTable(table) || (table.title != null && typeof table.title !== "string")) {
+      throw new Error("Le tableau reçu du Dashboard Assistant est invalide.");
+    }
+  }
+
+  if ((responseType === "recommendations" && !result.recommendations.length) ||
+      (responseType === "text" && result.recommendations.length)) {
+    throw new Error("Le type de réponse ne correspond pas aux recommandations.");
+  }
+  return { message: result.message, recommendations: result.recommendations,
+    response_type: responseType, table };
 }

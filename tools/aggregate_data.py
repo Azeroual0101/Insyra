@@ -2,6 +2,7 @@ import pandas as pd
 from langchain_core.tools import tool
 
 from tools.utils_pilotage.utils import read_reg
+from tools.get_statistics import json_safe
 from schemas.tool_result import ToolResult, ToolError
 from tools.utils_pilotage.exceptions import (
     DatasetNotFoundError,
@@ -113,7 +114,7 @@ def aggregate_data(
             "operation": operation,
             "column": column,
             "group_by": group_by,
-            "value": result
+            "value": json_safe(result)
         },
         error=None
     ).model_dump_json()

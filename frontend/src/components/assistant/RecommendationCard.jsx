@@ -1,4 +1,5 @@
 import Icon from "../Icons";
+import YraMarkdown from "./YraMarkdown";
 
 const CHART_LABELS = {
   bar: "Graphique en barres",
@@ -35,7 +36,7 @@ export default function RecommendationCard({ recommendation, selected, onSelect 
       </dl>
       <div className="yra-recommendation-reason">
         <strong>Pourquoi cette visualisation ?</strong>
-        <p>{reason}</p>
+        <YraMarkdown>{reason}</YraMarkdown>
       </div>
       <button type="button" className="btn btn--secondary btn--sm" aria-pressed={selected}
         aria-label={`Sélectionner : ${title}`} onClick={onSelect}>

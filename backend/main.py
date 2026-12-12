@@ -1,5 +1,7 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
+from schemas.response import AgentResponse, AssistantResponse
+import logging
 from graph.agent import graph
 from graph.assistant import assistant_graphe
 from langchain_core.messages import HumanMessage
@@ -18,6 +20,7 @@ Upload_DIR = BASE_DIR.parent / "data"
 
 
 app = FastAPI()
+logger = logging.getLogger(__name__)
 
 def lire_datasets() -> list[dict]:
     datasets = []
@@ -56,15 +59,23 @@ app.add_middleware(
 
 #Validation of the user's request
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(min_length=1, max_length=12000)
     dataset_id: str | None = None
 
+    @field_validator("message")
+    @classmethod
+    def nonempty_message(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message cannot be blank")
+        return value.strip()
 
 
 
 
 
-@app.post("/api/chat/")
+
+@app.post("/api/chat/", response_model=AgentResponse)
+@app.post("/api/chat", response_model=AgentResponse, include_in_schema=False)
 def  chat(request: ChatRequest):
     message = request.message
     dataset_id = request.dataset_id
@@ -76,8 +87,12 @@ def  chat(request: ChatRequest):
         "final_response": None
     }
 
-    result = graph.invoke(initial_state)
-    return result["final_response"]
+    try:
+        result = graph.invoke(initial_state, config={"recursion_limit": 24})
+        return AgentResponse.model_validate(result["final_response"])
+    except Exception:
+        logger.exception("BI agent execution failed")
+        raise HTTPException(status_code=502, detail="BI agent could not complete the request. Please retry.")
 
 @app.get("/api/datasets")
 def test_app():
@@ -142,7 +157,7 @@ def upload_datasets(file: UploadFile = File(...)):
     finally:
         file.file.close()
 
-@app.post("/api/dashboard-assistant/chat")
+@app.post("/api/dashboard-assistant/chat", response_model=AssistantResponse)
 def assistant(request: ChatRequest):
     message = request.message
     dataset_id = request.dataset_id
@@ -155,7 +170,11 @@ def assistant(request: ChatRequest):
          "error" : None
     }
 
-    response = assistant_graphe.invoke(AssistantState)
-    return response["final_response"]
+    try:
+        response = assistant_graphe.invoke(AssistantState, config={"recursion_limit": 24})
+        return AssistantResponse.model_validate(response["final_response"])
+    except Exception:
+        logger.exception("Dashboard Assistant execution failed")
+        raise HTTPException(status_code=502, detail="Dashboard Assistant could not complete the request. Please retry.")
 
 

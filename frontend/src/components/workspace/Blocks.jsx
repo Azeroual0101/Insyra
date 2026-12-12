@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { normalizeMarkdown } from "../../utils/normalizeMarkdown";
 import Icon from "../Icons";
 import FocusView from "./FocusView";
 import DataTable from "./DataTable";
@@ -14,12 +15,19 @@ function ToolButton({ icon, label, onClick, disabled }) {
 }
 
 export function TextBlock({ block }) {
-  const content = String(block.content ?? "");
+  const content = normalizeMarkdown(block.content);
 
   return (
     <div className="text-block">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        skipHtml
+        disallowedElements={["img"]}
+        components={{ table: ({ node, ...props }) => (
+          <div className="text-table-scroll" tabIndex={0} role="region" aria-label="Scrollable table">
+            <table {...props} />
+          </div>
+        ) }}
       >
         {content}
       </ReactMarkdown>

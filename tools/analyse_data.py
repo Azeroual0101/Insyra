@@ -13,7 +13,7 @@ from tools.utils_pilotage.exceptions import (
     UnsupportedDatasetFormatError,
 )
 
-from tools.get_statistics import get_statistics
+from tools.get_statistics import get_statistics, json_safe
 from tools.get_missing_values import get_missing_values
 
 
@@ -150,6 +150,6 @@ def analyse_data(dataset_id: str) -> str:
     return ToolResult(
         status="success",
         tool_name="analyse_data",
-        data=infos,
+        data=json_safe(infos),
         error=None
     ).model_dump_json()

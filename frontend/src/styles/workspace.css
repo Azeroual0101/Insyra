@@ -225,3 +225,11 @@
   .a-link, .a-dot { animation: none; opacity: .28; }
   .think-glyph path, .think-glyph circle, .skeleton i, .msg-node.pulse { animation: none; }
 }
+
+/* Legacy Markdown tables are still readable if the server sends one. */
+.text-block .text-table-scroll { max-width: 100%; overflow-x: auto; margin: 12px 0; }
+.text-block table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.text-block th, .text-block td { padding: 8px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.text-block th { background: var(--surface-2); font-weight: 600; }
+.text-block code { font-size: .9em; overflow-wrap: anywhere; }
+.text-block pre { overflow: auto; }

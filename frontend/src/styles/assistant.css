@@ -12,7 +12,7 @@
 .yra-hint { position: fixed; right: clamp(16px, 2.4vw, 28px); bottom: calc(clamp(16px, 2.4vw, 28px) + 68px); z-index: 70; padding: 9px 14px; border-radius: 12px 12px 4px 12px; background: var(--surface); border: 1px solid var(--line-strong); color: var(--ink); font-size: 13.5px; font-weight: 600; box-shadow: var(--shadow-2); animation: yra-hint .35s var(--ease); }
 @keyframes yra-hint { from { opacity: 0; transform: translateY(6px); } }
 
-.yra-panel { position: fixed; right: clamp(16px, 2.4vw, 28px); bottom: calc(clamp(16px, 2.4vw, 28px) + 68px); z-index: 70; display: flex; flex-direction: column; width: min(420px, calc(100vw - 32px)); height: min(620px, calc(100dvh - 110px)); background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow-3); overflow: hidden; transform-origin: bottom right; animation: yra-in .26s var(--ease); }
+.yra-panel { position: fixed; right: clamp(16px, 2.4vw, 28px); bottom: calc(clamp(16px, 2.4vw, 28px) + 68px); z-index: 70; display: flex; flex-direction: column; font-family: var(--font); font-size: 13.5px; font-weight: 400; width: min(420px, calc(100vw - 32px)); height: min(620px, calc(100dvh - 110px)); background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow-3); overflow: hidden; transform-origin: bottom right; animation: yra-in .26s var(--ease); }
 @keyframes yra-in { from { opacity: 0; transform: translateY(14px) scale(.96); } }
 
 .yra-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 12px 12px 16px; background: var(--navy); color: #fff; }
@@ -27,14 +27,49 @@
 .yra-ctx { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
 .yra-ctx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.yra-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 14px; align-content: start; padding: 16px; scroll-padding-top: 8px; }
+.yra-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding: 14px; scroll-padding-top: 10px; overscroll-behavior: contain; }
 .yra-msg { display: flex; gap: 8px; align-items: flex-start; min-width: 0; animation: yra-msg .3s var(--ease) both; }
 @keyframes yra-msg { from { opacity: 0; transform: translateY(8px); } }
 .yra-msg.is-user { justify-content: flex-end; }
-.yra-bubble { max-width: 88%; padding: 11px 14px; border-radius: 4px 16px 16px 16px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
-.yra-bubble strong { display: block; font-size: 15px; letter-spacing: -.01em; }
-.yra-bubble p { margin: 6px 0 0; color: var(--ink-2); }
-.is-user .yra-bubble { background: var(--indigo); border-color: var(--indigo); color: #fff; border-radius: 16px 4px 16px 16px; white-space: pre-wrap; }
+.yra-bubble { min-width: 0; max-width: 100%; padding: 10px 12px; border-radius: 4px 14px 14px 14px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font-size: 13.5px; font-weight: 400; line-height: 1.6; overflow-wrap: anywhere; }
+.yra-greeting { max-width: calc(100% - 34px); }
+.yra-greeting > strong { display: block; font-size: inherit; font-weight: 600; }
+.yra-greeting > p { margin: 5px 0 0; color: var(--ink-2); }
+
+/* Markdown prose: keep emphasis inline and use compact chat typography. */
+.yra-markdown { min-width: 0; color: inherit; font-size: inherit; line-height: inherit; white-space: normal; overflow-wrap: anywhere; }
+.yra-markdown > :first-child { margin-top: 0; }
+.yra-markdown > :last-child { margin-bottom: 0; }
+.yra-markdown p { margin: 0 0 8px; }
+.yra-markdown strong { display: inline; font-size: inherit; font-weight: 650; }
+.yra-markdown em { font-style: italic; }
+.yra-markdown ul, .yra-markdown ol { margin: 7px 0; padding-inline-start: 20px; }
+.yra-markdown ul { list-style: disc; }
+.yra-markdown ol { list-style: decimal; }
+.yra-markdown li + li { margin-top: 4px; }
+.yra-markdown li p { margin: 4px 0; }
+.yra-markdown h1, .yra-markdown h2, .yra-markdown h3, .yra-markdown h4, .yra-markdown h5, .yra-markdown h6 { margin: 10px 0 5px; font-size: 1em; font-weight: 650; line-height: 1.45; }
+.yra-markdown a { color: var(--indigo-600); text-decoration: underline; text-underline-offset: 2px; }
+.yra-markdown code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; background: var(--indigo-50); padding: 1px 4px; border-radius: 4px; }
+.yra-markdown pre { max-width: 100%; overflow-x: auto; white-space: pre; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.yra-markdown pre code { background: none; padding: 0; overflow-wrap: normal; }
+.yra-markdown blockquote { margin: 8px 0; padding-left: 10px; border-left: 2px solid var(--lavender); color: var(--ink-2); }
+.yra-markdown hr { margin: 10px 0; border: 0; border-top: 1px solid var(--line); }
+/* Markdown and structured tables share the same compact, scrollable layout. */
+.yra-table-card { min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.yra-table-card h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.yra-table-scroll { display: block; min-width: 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 7px; }
+.yra-markdown .yra-table-scroll { margin: 8px 0; }
+.yra-table-scroll:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+.yra-data-table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 12px; line-height: 1.45; color: var(--ink); }
+.yra-data-table th, .yra-data-table td { padding: 7px 9px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: normal; }
+.yra-data-table th { background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+.yra-data-table td:first-child { white-space: nowrap; }
+.yra-data-table td:not(:first-child) { min-width: 115px; }
+.yra-data-table tbody tr:last-child td { border-bottom: 0; }
+.yra-data-table tbody tr:nth-child(even) { background: var(--surface-2); }
+.yra-table-empty { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.is-user .yra-bubble { max-width: 85%; background: var(--indigo); border-color: var(--indigo); color: #fff; border-radius: 16px 4px 16px 16px; white-space: pre-wrap; }
 .yra-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 0 34px; padding: 0; }
 .yra-typing { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }
 .dots { display: inline-flex; gap: 4px; }
@@ -45,8 +80,9 @@
 .yra-error span { flex: 1; min-width: 140px; overflow-wrap: anywhere; }
 
 /* Dashboard recommendations — use the existing Insyra design tokens. */
-.yra-answer { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.yra-answer > .yra-bubble { max-width: 100%; align-self: flex-start; white-space: pre-wrap; }
+.yra-answer { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.yra-answer > .yra-bubble { max-width: 100%; align-self: flex-start; }
+.yra-answer > .yra-bubble:has(.yra-table-scroll) { width: 100%; }
 .yra-recommendations { display: grid; gap: 10px; min-width: 0; }
 .yra-recommendations h3 { margin: 0; font-size: 12px; font-weight: 650; color: var(--muted); }
 .yra-recommendation { display: grid; gap: 12px; min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-1); overflow-wrap: anywhere; }
@@ -58,7 +94,7 @@
 .yra-recommendation-details dt { color: var(--muted); }
 .yra-recommendation-details dd { margin: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
 .yra-recommendation-reason { border-top: 1px solid var(--line); padding-top: 10px; font-size: 12.5px; line-height: 1.55; }
-.yra-recommendation-reason p { margin: 4px 0 0; color: var(--ink-2); }
+.yra-recommendation-reason > .yra-markdown { margin-top: 4px; color: var(--ink-2); }
 .yra-recommendation .btn { width: 100%; }
 .yra-recommendation[data-selected="true"] .btn { color: var(--indigo-600); border-color: var(--indigo); }
 .yra-dataset-notice { margin: 0 0 0 34px; color: var(--muted); font-size: 13px; line-height: 1.5; }
@@ -67,11 +103,11 @@
 
 .yra-form { flex: none; display: flex; align-items: flex-end; gap: 8px; margin: 0 12px; padding: 8px 8px 8px 14px; border-radius: 16px; border: 1px solid var(--line-strong); background: var(--surface); transition: border-color var(--dur-2), box-shadow var(--dur-2); }
 .yra-form:focus-within { border-color: var(--indigo); box-shadow: 0 0 0 4px rgba(97, 85, 245, .12); }
-.yra-form textarea { flex: 1; min-width: 0; resize: none; border: 0; background: none; padding: 8px 0; max-height: 120px; color: var(--ink); font-size: 14.5px; line-height: 1.5; }
+.yra-form textarea { flex: 1; min-width: 0; resize: none; border: 0; background: none; padding: 8px 0; max-height: 120px; color: var(--ink); font-size: 13.5px; line-height: 1.5; }
 .yra-form textarea:focus-visible { outline: none; }
 .yra-form textarea::placeholder { color: var(--faint); }
 .yra-send { width: 40px; min-height: 40px; padding: 0; border-radius: 12px; }
-.yra-foot { flex: none; margin: 6px 0 10px; text-align: center; font-size: 11.5px; color: var(--faint); }
+.yra-foot { flex: none; margin: 6px 12px 10px; text-align: center; font-size: 11.5px; color: var(--faint); }
 
 @media (max-width: 560px) {
   .yra-panel { left: 0; right: 0; bottom: 0; width: auto; height: min(90dvh, calc(100dvh - 40px)); border-radius: 22px 22px 0 0; transform-origin: bottom center; }

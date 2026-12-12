@@ -32,7 +32,7 @@ def json_safe(value):
     if isinstance(value, (pd.Timestamp, pd.Timedelta)):
         return str(value)
 
-    if value is pd.NA:
+    if value is pd.NA or value is pd.NaT:
         return None
 
     if hasattr(value, "item"):
