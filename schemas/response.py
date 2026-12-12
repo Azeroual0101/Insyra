@@ -56,3 +56,21 @@ class AgentResponse(BaseModel):
     blocks: list[ContentBlock]
     errors: list[ErrorDetail] = Field(default_factory=list)
 
+
+
+# Pydantic of our Assistante BI 
+
+class ChartRecommendation(BaseModel):
+    title: str
+    chart_type: Literal[
+        "bar", "line", "scatter", "histogram", "boxplot", "pie"
+    ]
+    x_axis: str
+    y_axis: str
+    aggregation: Literal["sum", "avg", "count", "min", "max", "none"]
+    reason: str
+
+
+class AssistantResponse(BaseModel):
+    message:str
+    recommendations: list[ChartRecommendation] = Field(default_factory=list)

@@ -17,7 +17,7 @@ class AssistantState(TypedDict):
     tool_results: list[dict]
 
     # Finale Response
-    finale_response: dict[str, Any] | None
+    final_response: dict[str, Any] | None
 
     # Gestion des erreurs
     error: str | None

@@ -29,8 +29,8 @@ export default function DashboardPage() {
           </div>
         </section>
       </main>
-          {/* Yra: floating AI assistant for the BI area */}
-      <YraAssistant dataset={selectedDataset} datasetName={name} />
+      {/* A new dataset starts a fresh local assistant session. */}
+      <YraAssistant key={selectedDataset} dataset={selectedDataset} datasetName={name} />
     </>
   );
 }

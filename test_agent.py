@@ -2,6 +2,8 @@ from langchain_groq import ChatGroq
 from langchain_core.messages import HumanMessage, ToolMessage, AIMessage
 from tools.analyse_data import analyse_data
 from dotenv import load_dotenv
+
+from schemas.tool_result import ToolResult
 import os
 
 load_dotenv()
@@ -37,7 +39,16 @@ while True:
                 )
             )
 
+    for mes in message :
+        if not isinstance(mes, ToolMessage):
+            break
+        resul = ToolResult.model_validate_json(mes.content)
 
+        val_res = []
+        val_res.append(resul.model_dump())
+        print(val_res)
+
+    
     if response.tool_calls:
         res = groq_with_tools.invoke(message)
         message.append(res)

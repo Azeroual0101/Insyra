@@ -2,39 +2,40 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "../Icons";
 import DatasetMark from "../DatasetMark";
-import { ResponseBody } from "../workspace/Blocks";
-import { askAgent } from "../../services/api";
-import "../../styles/workspace.css"; // styles of the result blocks (tables, charts, metrics)
+import RecommendationCard from "./RecommendationCard";
+import { askAssistant } from "../../services/api";
+
 import "../../styles/assistant.css";
 
-/* Yra: floating AI assistant. A single icon opens a panel that greets the user.
-   It uses the existing chat endpoint (askAgent) and the existing block renderers,
-   so answers (text, KPI, tables, charts, errors) look exactly like in the workspace. */
+/* Yra: floating Dashboard Assistant. It recommends visualizations without
+   creating charts. The chat history is local; API requests are independent. */
 const T = {
   open: "Ouvrir l’assistant Yra",
   close: "Fermer l’assistant",
   title: "Yra",
-  subtitle: "Assistant IA",
-  hint: "Besoin d’aide ? Demandez à Yra",
-  greeting: "Bonjour, je suis Yra, votre assistant IA.",
-  intro: "Je vous aide à explorer vos données : statistiques, valeurs manquantes, tableaux et graphiques. Posez-moi une question en langage naturel.",
+  subtitle: "Dashboard Assistant",
+  hint: "Besoin d’aide pour votre dashboard ?",
+  greeting: "Bonjour, je suis Yra, votre assistant dashboard.",
+  intro: "Je vous recommande les visualisations les plus pertinentes pour vos données et vous aide à préparer votre dashboard.",
   noDataset: "Aucun dataset sélectionné",
-  placeholder: "Posez une question à Yra…",
+  selectDataset: "Sélectionnez un dataset pour obtenir des recommandations.",
+  placeholder: "Demandez une recommandation à Yra…",
   send: "Envoyer",
   analyzing: "Yra analyse votre question…",
   newChat: "Nouvelle conversation",
   retry: "Réessayer",
-  disclaimer: "Les réponses de l’IA peuvent nécessiter une vérification.",
-  suggestions: ["Affiche les statistiques du dataset", "Analyse les valeurs manquantes", "Crée un graphique en barres"],
+  disclaimer: "Les recommandations de l’IA peuvent nécessiter une vérification.",
+  suggestions: ["Quels graphiques choisir ?", "Recommande-moi un dashboard", "Comment visualiser les tendances ?"],
 };
 const HINT_KEY = "insyra.yra.hint";
 let nextId = 1;
 
-export default function YraAssistant({ dataset = "", datasetName = "" }) {
+export default function YraAssistant({ dataset = "", datasetName = "", onSelectRecommendation }) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState(false);
   const [messages, setMessages] = useState([]);
+  const [selected, setSelected] = useState([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -42,6 +43,7 @@ export default function YraAssistant({ dataset = "", datasetName = "" }) {
   const input = useRef(null);
   const body = useRef(null);
   const lastQuestion = useRef("");
+  const pending = useRef(false);
 
   // One-time discreet hint next to the icon.
   useEffect(() => {
@@ -80,22 +82,37 @@ export default function YraAssistant({ dataset = "", datasetName = "" }) {
 
   const ask = useCallback(async (raw, { echo = true } = {}) => {
     const q = raw.trim();
-    if (!q || loading) return;
+    if (!q || !dataset || pending.current) return;
+    pending.current = true;
     lastQuestion.current = q;
-    if (echo) setMessages((m) => [...m, { id: nextId++, role: "user", content: q }]);
+    if (echo) {
+      const userMessage = { id: nextId++, role: "user", content: q };
+      setMessages((m) => [...m, userMessage]);
+    }
     setText(""); setError(""); setLoading(true);
     try {
-      // Same payload as the workspace chat: message + dataset_id.
-      const res = await askAgent(q, dataset);
-      setMessages((m) => [...m, { id: nextId++, role: "assistant", blocks: res.blocks, errors: res.errors || [] }]);
+      // Dedicated endpoint: no conversation ID or BI response blocks.
+      const res = await askAssistant(q, dataset);
+
+      const assistantMessage = {
+        id: nextId++,
+        role: "assistant",
+        content: res.message,
+        datasetId: dataset,
+        recommendations: res.recommendations,
+      };
+      setMessages((m) => [...m, assistantMessage]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Impossible de joindre le serveur.");
-    } finally { setLoading(false); }
-  }, [dataset, loading]);
+    } finally {
+      pending.current = false;
+      setLoading(false);
+    }
+  }, [dataset]);
 
   const close = useCallback(() => { setOpen(false); launcher.current?.focus(); }, []);
 
-  // Escape closes the panel wherever the focus is (but not when a chart/table is expanded).
+  // Escape closes the panel, unless another dialog is open.
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) close(); };
@@ -106,9 +123,22 @@ export default function YraAssistant({ dataset = "", datasetName = "" }) {
   function onInputKeyDown(e) {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(text); }
   }
-  function reset() { setMessages([]); setError(""); setText(""); input.current?.focus(); }
+  function reset() {
+    if (pending.current) return;
+    setMessages([]); setSelected([]); setError(""); setText("");
+    lastQuestion.current = "";
+    input.current?.focus();
+  }
 
-  const canSend = !loading && text.trim().length > 0;
+  // Selection is local to this assistant. An optional callback lets the future
+  // dashboard builder consume a recommendation, its dataset and selection state.
+  function toggleRecommendation(key, recommendation, datasetId) {
+    const isSelected = !selected.includes(key);
+    setSelected((items) => isSelected ? [...items, key] : items.filter((item) => item !== key));
+    onSelectRecommendation?.(recommendation, datasetId, isSelected);
+  }
+
+  const canSend = Boolean(dataset) && !loading && text.trim().length > 0;
   const last = messages.length - 1;
 
   return createPortal(
@@ -130,7 +160,7 @@ export default function YraAssistant({ dataset = "", datasetName = "" }) {
             <span className="yra-avatar" aria-hidden="true"><Icon name="nodes" size={20} /></span>
             <div className="yra-head-text"><strong>{T.title}</strong><span>{T.subtitle}</span></div>
             {messages.length > 0 && (
-              <button type="button" className="icon-btn" onClick={reset} aria-label={T.newChat} title={T.newChat}><Icon name="plus" size={18} /></button>
+              <button type="button" className="icon-btn" onClick={reset} disabled={loading} aria-label={T.newChat} title={T.newChat}><Icon name="plus" size={18} /></button>
             )}
             <button type="button" className="icon-btn" onClick={close} aria-label={T.close}><Icon name="close" size={18} /></button>
           </header>
@@ -146,7 +176,9 @@ export default function YraAssistant({ dataset = "", datasetName = "" }) {
               <div className="yra-bubble"><strong>{T.greeting}</strong><p>{T.intro}</p></div>
             </div>
 
-            {messages.length === 0 && !loading && (
+            {!dataset && <p className="yra-dataset-notice" role="status">{T.selectDataset}</p>}
+
+            {dataset && messages.length === 0 && !loading && (
               <ul className="yra-chips" aria-label="Suggestions">
                 {T.suggestions.map((s) => <li key={s}><button type="button" className="chip-btn" onClick={() => ask(s)}>{s}</button></li>)}
               </ul>
@@ -155,9 +187,27 @@ export default function YraAssistant({ dataset = "", datasetName = "" }) {
             {messages.map((m, i) => m.role === "user" ? (
               <div key={m.id} className="yra-msg is-user" data-last={i === last && !loading}><div className="yra-bubble">{m.content}</div></div>
             ) : (
-              <div key={m.id} className="yra-msg is-yra is-report" data-last={i === last && !loading}>
+              <div key={m.id} className="yra-msg is-yra" data-last={i === last && !loading}>
                 <span className="yra-avatar is-sm" aria-hidden="true"><Icon name="nodes" size={14} /></span>
-                <div className="yra-report"><ResponseBody blocks={m.blocks} errors={m.errors} /></div>
+                <div className="yra-answer">
+                  <div className="yra-bubble">{m.content}</div>
+                  {m.recommendations.length > 0 && (
+                    <section className="yra-recommendations" aria-label="Visualisations recommandées">
+                      <h3>Visualisations recommandées</h3>
+                      {m.recommendations.map((recommendation, index) => {
+                        const key = `${m.id}-${index}`;
+                        return (
+                          <RecommendationCard
+                            key={key}
+                            recommendation={recommendation}
+                            selected={selected.includes(key)}
+                            onSelect={() => toggleRecommendation(key, recommendation, m.datasetId)}
+                          />
+                        );
+                      })}
+                    </section>
+                  )}
+                </div>
               </div>
             ))}
 
@@ -171,14 +221,14 @@ export default function YraAssistant({ dataset = "", datasetName = "" }) {
             {error && (
               <div className="yra-error" role="alert">
                 <Icon name="alertcircle" size={17} /><span>{error}</span>
-                {lastQuestion.current && <button type="button" className="btn btn--secondary btn--sm" onClick={() => ask(lastQuestion.current, { echo: false })} disabled={loading}>{T.retry}</button>}
+                {lastQuestion.current && <button type="button" className="btn btn--secondary btn--sm" onClick={() => ask(lastQuestion.current, { echo: false })} disabled={loading || !dataset}>{T.retry}</button>}
               </div>
             )}
           </div>
 
           <form className="yra-form" onSubmit={(e) => { e.preventDefault(); if (canSend) ask(text); }}>
             <textarea ref={input} rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onInputKeyDown}
-              placeholder={T.placeholder} aria-label={T.placeholder} disabled={loading} />
+              placeholder={T.placeholder} aria-label={T.placeholder} disabled={loading || !dataset} />
             <button type="submit" className="btn btn--primary yra-send" disabled={!canSend} aria-label={T.send}><Icon name="send" size={18} /></button>
           </form>
           <p className="yra-foot">{T.disclaimer}</p>

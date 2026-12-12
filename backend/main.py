@@ -1,6 +1,7 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from pydantic import BaseModel
 from graph.agent import graph
+from graph.assistant import assistant_graphe
 from langchain_core.messages import HumanMessage
 from fastapi.middleware.cors import CORSMiddleware
 from pathlib import Path
@@ -140,5 +141,21 @@ def upload_datasets(file: UploadFile = File(...)):
 
     finally:
         file.file.close()
+
+@app.post("/api/dashboard-assistant/chat")
+def assistant(request: ChatRequest):
+    message = request.message
+    dataset_id = request.dataset_id
+
+    AssistantState = {
+         "messages": [HumanMessage(content=message)],
+         "dataset_id": dataset_id,
+         "tool_results": [],
+         "final_response" : None,
+         "error" : None
+    }
+
+    response = assistant_graphe.invoke(AssistantState)
+    return response["final_response"]
 
 

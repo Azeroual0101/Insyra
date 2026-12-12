@@ -57,3 +57,38 @@ export async function askAgent(message, datasetId) {
   if (!Array.isArray(result.blocks)) throw new Error("The response must contain a blocks list.");
   return result;
 }
+
+
+// Dedicated Dashboard Assistant contract: message + recommendations.
+export async function askAssistant(message, datasetId) {
+  const response = await fetch(`${API}/api/dashboard-assistant/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, dataset_id: datasetId || null }),
+  });
+
+  let data;
+  try { data = await response.json(); }
+  catch { throw new Error(`Réponse serveur invalide (HTTP ${response.status}).`); }
+  if (!response.ok) {
+    const detail = typeof data?.detail === "string" ? data.detail : JSON.stringify(data?.detail || data);
+    throw new Error(detail || `Erreur du Dashboard Assistant (HTTP ${response.status}).`);
+  }
+
+  // Accept the direct contract and the existing optional response envelope.
+  const result = data?.final_response ?? data;
+  if (typeof result?.message !== "string") {
+    throw new Error("La réponse doit contenir un message.");
+  }
+  if (!Array.isArray(result.recommendations)) {
+    throw new Error("La réponse doit contenir une liste de recommandations.");
+  }
+  const valid = result.recommendations.every((rec) => rec &&
+    typeof rec.title === "string" && typeof rec.chart_type === "string" &&
+    typeof rec.aggregation === "string" && typeof rec.reason === "string" &&
+    (rec.x_axis == null || typeof rec.x_axis === "string") &&
+    (rec.y_axis == null || typeof rec.y_axis === "string"));
+  if (!valid) throw new Error("Une recommandation reçue est invalide.");
+
+  return { message: result.message, recommendations: result.recommendations };
+}
