@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDataset } from "../context/DatasetContext";
-import { useShell } from "../context/ShellContext";
-import { askAgent } from "../services/api";
+import { useLocation } from "react-router-dom";
+import { askAgent, getConversation } from "../services/api";
 import Topbar from "../components/shell/Topbar";
 import DatasetSwitcher from "../components/workspace/DatasetSwitcher";
 import Welcome, { SUGGESTIONS } from "../components/workspace/Welcome";
@@ -21,8 +21,8 @@ const QUICK = [
 ];
 
 export default function ChatPage() {
-  const { selectedDataset, setSelectedDataset, datasets } = useDataset();
-  const { newChatNonce } = useShell();
+  const { selectedDataset, setSelectedDataset, datasets, refreshDatasets } = useDataset();
+  const location = useLocation();
   const reduced = useReducedMotion();
   const [messages, setMessages] = useState([]);
   const [question, setQuestion] = useState("");
@@ -34,18 +34,32 @@ export default function ChatPage() {
   const inputRef = useRef(null);
   const switcher = useRef(null);
   const lastQuestion = useRef("");
-  const seenNonce = useRef(newChatNonce);
+  const requestedId = new URLSearchParams(location.search).get("conversation");
+  const conversationId = useRef(requestedId || crypto.randomUUID());
+  const [restoring,setRestoring] = useState(Boolean(requestedId));
+  const [restoreFailed,setRestoreFailed] = useState(false);
+  const pending = useRef(false);
 
   const current = useMemo(() => datasets.find((d) => datasetId(d) === selectedDataset), [datasets, selectedDataset]);
   const selectedName = selectedDataset ? (current ? datasetName(current) : selectedDataset) : "";
 
-  // "New conversation" can be triggered from the sidebar (outside this page).
   useEffect(() => {
-    if (seenNonce.current === newChatNonce) return;
-    seenNonce.current = newChatNonce;
-    setMessages([]); setError(""); setQuestion("");
-    inputRef.current?.focus();
-  }, [newChatNonce]);
+    if (!requestedId) return;
+    let active = true;
+    getConversation(requestedId).then(c => {
+      if (!active) return;
+      if (c.kind !== "bi") throw new Error("Conversation incompatible.");
+      setSelectedDataset(c.dataset_id || "");
+      const list = []; let previous;
+      for (const t of c.turns) {
+        if (previous !== undefined && previous !== t.dataset_id) list.push({id:nextId++,role:"divider",dataset:t.dataset_name||""});
+        list.push({id:nextId++,role:"user",content:t.question},{id:nextId++,role:"assistant",...t.response,dataset:t.dataset_name||""});
+        previous=t.dataset_id;
+      }
+      setMessages(list);
+    }).catch(e => {if(active){setError(e.message);setRestoreFailed(true);}}).finally(()=>{if(active)setRestoring(false);});
+    return ()=>{active=false;};
+  }, [requestedId,setSelectedDataset]);
 
   // Keep the scroll area clear of the floating composer.
   useEffect(() => {
@@ -68,18 +82,20 @@ export default function ChatPage() {
 
   const ask = useCallback(async (raw, { echo = true } = {}) => {
     const text = raw.trim();
-    if (!text || loading) return;
+    if (!text || pending.current || restoring || restoreFailed) return;
+    pending.current = true;
     lastQuestion.current = text;
     if (echo) setMessages((prev) => [...prev, { id: nextId++, role: "user", content: text }]);
     setQuestion(""); setError(""); setLoading(true);
     try {
       // Same payload as before: message + dataset_id (null when none selected).
-      const response = await askAgent(text, selectedDataset);
+      const response = await askAgent(text, selectedDataset, conversationId.current);
       setMessages((prev) => [...prev, { id: nextId++, role: "assistant", blocks: response.blocks, errors: response.errors || [], status: response.status, dataset: selectedName }]);
+      refreshDatasets();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to reach the backend.");
-    } finally { setLoading(false); }
-  }, [loading, selectedDataset, selectedName]);
+    } finally { pending.current = false; setLoading(false); }
+  }, [restoring, restoreFailed, selectedDataset, selectedName, refreshDatasets]);
 
   // Switching datasets never clears the conversation; a divider marks where the context changed.
   function selectDataset(id) {
@@ -104,8 +120,9 @@ export default function ChatPage() {
 
       <main className="chat" ref={mainRef} aria-label="Workspace">
         <section className="chat-scroll" ref={scrollRef} aria-label="Conversation">
+          {restoring && <p role="status">Chargement de la conversation…</p>}
           {!started && messages.length === 0 ? (
-            <Welcome selected={selectedDataset} name={selectedName} dataset={current} onPick={(p) => ask(p)} onOpenDatasets={openDatasets} disabled={loading} />
+            <Welcome selected={selectedDataset} name={selectedName} dataset={current} onPick={(p) => ask(p)} onOpenDatasets={openDatasets} disabled={loading || restoring || restoreFailed} />
           ) : (
             <div className="thread">
               {messages.map((m, i) => {
@@ -122,7 +139,7 @@ export default function ChatPage() {
           {error && (
             <div className="error-banner" role="alert">
               <Icon name="alertcircle" size={18} /><span>{error}</span>
-              {lastQuestion.current && <button type="button" className="btn btn--secondary btn--sm" onClick={() => ask(lastQuestion.current, { echo: false })} disabled={loading}><Icon name="refresh" size={15} />Retry</button>}
+              {lastQuestion.current && <button type="button" className="btn btn--secondary btn--sm" onClick={() => ask(lastQuestion.current, { echo: false })} disabled={loading || restoring || restoreFailed}><Icon name="refresh" size={15} />Retry</button>}
             </div>
           )}
           {started && !loading && (
@@ -130,7 +147,7 @@ export default function ChatPage() {
               {QUICK.map((q) => <li key={q.label}><button type="button" className="chip-btn" onClick={() => ask(q.prompt)}>{q.label}</button></li>)}
             </ul>
           )}
-          <Composer value={question} onChange={setQuestion} onSubmit={() => ask(question)} loading={loading}
+          <Composer value={question} onChange={setQuestion} onSubmit={() => ask(question)} loading={loading || restoring || restoreFailed}
             selected={selectedDataset} name={selectedName} onOpenDatasets={openDatasets} inputRef={inputRef} />
         </div>
       </main>

@@ -46,7 +46,7 @@ export function ShellProvider({ children }) {
 
   const requestNewChat = useCallback(() => {
     setNewChatNonce((n) => n + 1);
-    if (pathname !== "/workspace") navigate("/workspace");
+    navigate("/workspace");
     setMobileOpen(false);
   }, [navigate, pathname]);
 

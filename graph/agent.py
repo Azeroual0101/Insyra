@@ -1,6 +1,7 @@
 import os
 import json
 import logging
+import re
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langchain_core.messages import SystemMessage, ToolMessage, HumanMessage
@@ -61,8 +62,8 @@ def direct_chart(question, dataset_id):
 
 def chatbot_node(state: AgentState):
     dataset_id = state['dataset_id']
-    if len(state['messages']) == 1 and isinstance(state['messages'][0], HumanMessage):
-        direct = direct_chart(state['messages'][0].content, dataset_id)
+    if isinstance(state['messages'][-1], HumanMessage) and (len(state['messages']) == 1 or re.search(r'\bx\s*[:=]', state['messages'][-1].content, re.I)):
+        direct = direct_chart(state['messages'][-1].content, dataset_id)
         if direct is not None:
             return {'final_response': direct}
     messages = [SystemMessage(content=SYSTEM_PROMPT_CHAT), SystemMessage(content=f'Selected dataset ID: {dataset_id}' if dataset_id else 'No dataset is currently selected.'), *state['messages']]
@@ -77,7 +78,7 @@ def formatter_node(state: AgentState):
     results = state.get('tool_results', [])
     candidates, display_errors = bi_candidates(results)
     errors = tool_errors(results) + display_errors
-    question = next((m.content for m in state['messages'] if isinstance(m, HumanMessage)), '')
+    question = next((m.content for m in reversed(state['messages']) if isinstance(m, HumanMessage)), '')
     # No tool messages are passed to the schema-only call. JSON is evidence, not instructions.
     context = {'question': question, 'draft': state['messages'][-1].content,
                'tool_results': results,

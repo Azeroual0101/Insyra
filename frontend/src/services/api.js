@@ -1,7 +1,7 @@
 export const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 export async function getDatasets() {
-  const response = await fetch(`${API}/api/datasets`);
+  const response = await authFetch(`${API}/api/datasets`);
   if (!response.ok) throw new Error(`Unable to load datasets (HTTP ${response.status}).`);
   const data = await response.json();
   const list = Array.isArray(data) ? data : data.datasets || [];
@@ -12,12 +12,17 @@ export async function getDatasets() {
 // Same contract as before: uploadDataset(file) -> { id, data }.
 // Optional onProgress(fraction 0..1) reports real bytes sent (uses XMLHttpRequest only when provided).
 function sendForm(url, body, onProgress) {
-  if (typeof onProgress !== "function") return fetch(url, { method: "POST", body }).then(async (response) => ({ ok: response.ok, status: response.status, text: await response.text() }));
+  if (typeof onProgress !== "function") return authFetch(url, { method: "POST", body }).then(async (response) => ({ ok: response.ok, status: response.status, text: await response.text() }));
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url);
+    const token = getToken();
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     xhr.upload.onprogress = (event) => { if (event.lengthComputable && event.total > 0) onProgress(event.loaded / event.total); };
-    xhr.onload = () => resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, text: xhr.responseText });
+    xhr.onload = () => {
+      if (xhr.status === 401) expireToken(token);
+      resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, text: xhr.responseText });
+    };
     xhr.onerror = () => reject(new Error("Unable to reach the backend."));
     xhr.send(body);
   });
@@ -40,11 +45,11 @@ export async function uploadDataset(file, onProgress) {
   return { id, data };
 }
 
-export async function askAgent(message, datasetId) {
-  const response = await fetch(`${API}/api/chat`, {
+export async function askAgent(message, datasetId, conversationId) {
+  const response = await authFetch(`${API}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message, dataset_id: datasetId || null }),
+    body: JSON.stringify({ message, dataset_id: datasetId || null, ...(conversationId ? { conversation_id: conversationId } : {}) }),
   });
   let data;
   try { data = await response.json(); }
@@ -82,11 +87,11 @@ function validBIBlock(b) {
 }
 
 // Dedicated Dashboard Assistant contract, with optional typed table responses.
-export async function askAssistant(message, datasetId) {
-  const response = await fetch(`${API}/api/dashboard-assistant/chat`, {
+export async function askAssistant(message, datasetId, conversationId) {
+  const response = await authFetch(`${API}/api/dashboard-assistant/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message, dataset_id: datasetId || null }),
+    body: JSON.stringify({ message, dataset_id: datasetId || null, ...(conversationId ? { conversation_id: conversationId } : {}) }),
   });
 
   let data;
@@ -138,3 +143,34 @@ export async function askAssistant(message, datasetId) {
   return { message: result.message, recommendations: result.recommendations,
     response_type: responseType, table };
 }
+
+const TOKEN_KEY = "insyra.session";
+export function getToken() { return typeof sessionStorage === "undefined" ? null : sessionStorage.getItem(TOKEN_KEY); }
+export function setToken(token) {
+  if (token) sessionStorage.setItem(TOKEN_KEY, token);
+  else sessionStorage.removeItem(TOKEN_KEY);
+}
+function expireToken(token) {
+  if (token && getToken() === token) {
+    setToken(null);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("insyra:expired"));
+  }
+}
+async function authFetch(url, options = {}) {
+  const token = getToken();
+  const response = await fetch(url, { ...options, headers: { ...options.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  if (response.status === 401) expireToken(token);
+  return response;
+}
+async function requestJSON(path, method = "GET", data) {
+  const response = await authFetch(`${API}${path}`, {method, ...(data ? {headers:{"Content-Type":"application/json"},body:JSON.stringify(data)} : {})});
+  const result = await response.json();
+  if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : (result.detail?.[0]?.msg || `HTTP ${response.status}`));
+  return result;
+}
+export const loginUser = (data) => requestJSON("/api/auth/login", "POST", data);
+export const registerUser = (data) => requestJSON("/api/auth/register", "POST", data);
+export const getMe = () => requestJSON("/api/auth/me");
+export const logoutUser = () => requestJSON("/api/auth/logout", "POST");
+export const getConversations = () => requestJSON("/api/conversations").then(r => r.conversations);
+export const getConversation = (id) => requestJSON(`/api/conversations/${encodeURIComponent(id)}`);

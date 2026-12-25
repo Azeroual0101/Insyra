@@ -1,3 +1,4 @@
+from tools.utils_pilotage.utils import scoped_registry
 
 from langchain_core.tools import tool
 
@@ -17,8 +18,6 @@ from tools.get_statistics import get_statistics, json_safe
 from tools.get_missing_values import get_missing_values
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-REG_DIR = ROOT_DIR / "register" / "reg.json"
 
 
 def get_dataset_preview(df, limit=5):
@@ -62,8 +61,7 @@ def analyse_data(dataset_id: str) -> str:
 
     # 2. Read registry
     try:
-        with REG_DIR.open("r", encoding="utf-8") as f:
-            registry = json.load(f)
+        registry = scoped_registry()
 
         filename = registry.get(dataset_id)
 

@@ -16,10 +16,7 @@ from tools.utils_pilotage.exceptions import (
 )
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
 
-DATA_DIR = ROOT_DIR / "data"
-REG_DIR = ROOT_DIR / "register" / "reg.json"
 
 
 OPERATORS = {
@@ -163,41 +160,16 @@ def filter_dataset(
     # 5. Create filtered dataset
     filtered_df = df.loc[mask].copy()
 
-    # 6. Generate unique dataset ID
-    new_id = f"ds_{uuid.uuid4().hex[:12]}"
-
-    relative_path = f"temporary/{new_id}.parquet"
-
-    output_path = DATA_DIR / relative_path
-
-    # 7. Save filtered dataset
-    output_path.parent.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    filtered_df.to_parquet(
-        output_path,
-        index=False
-    )
-
-    # 8. Register the new dataset
+    # Persist derived datasets in the same owner-scoped database.
     try:
-        with REG_DIR.open("r", encoding="utf-8") as f:
-            registry = json.load(f)
-
-        registry[new_id] = relative_path
-
-        with REG_DIR.open("w", encoding="utf-8") as f:
-            json.dump(registry, f, indent=4)
-
-    except (FileNotFoundError, json.JSONDecodeError):
-        output_path.unlink(missing_ok=True)
-
-        return failure(
-            "REGISTRY_ERROR",
-            "Unable to update dataset registry"
-        )
+        from io import BytesIO
+        from storage import db
+        buffer = BytesIO()
+        filtered_df.to_parquet(buffer, index=False)
+        new_id = db.save_dataset(db.scoped_owner(), f"filtered_{dataset_id[:8]}.parquet", "parquet", buffer.getvalue(),
+            {"row_count":len(filtered_df),"column_count":len(filtered_df.columns),"columns":filtered_df.columns.tolist()}, temporary=True)
+    except Exception:
+        return failure("DATASET_SAVE_ERROR", "Unable to save filtered dataset")
 
     # 9. Return structured result
     return ToolResult(

@@ -10,7 +10,7 @@ import { askAssistant } from "../../services/api";
 import "../../styles/assistant.css";
 
 /* Yra: floating Dashboard Assistant. It recommends visualizations without
-   creating charts. The chat history is local; API requests are independent. */
+   creating charts. The conversation is persisted separately from the BI chat. */
 const T = {
   open: "Ouvrir l’assistant Yra",
   close: "Fermer l’assistant",
@@ -32,11 +32,15 @@ const T = {
 const HINT_KEY = "insyra.yra.hint";
 let nextId = 1;
 
-export default function YraAssistant({ dataset = "", datasetName = "", onSelectRecommendation }) {
+export default function YraAssistant({ dataset = "", datasetName = "", onSelectRecommendation, initialConversation = null }) {
   const panelId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(initialConversation));
   const [hint, setHint] = useState(false);
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState(() => (initialConversation?.turns || []).flatMap(t => [
+    {id:nextId++,role:"user",content:t.question},
+    {id:nextId++,role:"assistant",content:t.response.message,datasetId:t.dataset_id,recommendations:t.response.recommendations||[],responseType:t.response.response_type,table:t.response.table}
+  ]));
+  const conversationId = useRef(initialConversation?.id || crypto.randomUUID());
   const [selected, setSelected] = useState([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -93,8 +97,8 @@ export default function YraAssistant({ dataset = "", datasetName = "", onSelectR
     }
     setText(""); setError(""); setLoading(true);
     try {
-      // Dedicated endpoint: no conversation ID or BI response blocks.
-      const res = await askAssistant(q, dataset);
+      // Dedicated endpoint and conversation; no BI response blocks.
+      const res = await askAssistant(q, dataset, conversationId.current);
 
       const assistantMessage = {
         id: nextId++,
@@ -129,6 +133,7 @@ export default function YraAssistant({ dataset = "", datasetName = "", onSelectR
   }
   function reset() {
     if (pending.current) return;
+    conversationId.current = crypto.randomUUID();
     setMessages([]); setSelected([]); setError(""); setText("");
     lastQuestion.current = "";
     input.current?.focus();

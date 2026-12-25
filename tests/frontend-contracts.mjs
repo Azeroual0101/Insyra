@@ -21,3 +21,18 @@ test('Yra inconsistent response',async()=>{mock({message:'Hi',response_type:'rec
 test('Yra HTTP error',async()=>{mock({detail:'Not available'},502);await assert.rejects(askAssistant('Hi','sales.csv'),/Not available/);});
 test('Endpoint and request payload separation',async()=>{globalThis.fetch=async(url,options)=>{assert.equal(url,'http://localhost:8000/api/dashboard-assistant/chat');assert.deepEqual(JSON.parse(options.body),{message:'Hello',dataset_id:'sales.csv'});return {ok:true,json:async()=>({message:'Hi',recommendations:[]})};};await askAssistant('Hello','sales.csv');});
 test('Markdown table fallback',()=>{assert.equal(normalizeMarkdown('Title\n| A | B |\n| --- | --- |\n| 1 | 2 |'),'Title\n\n| A | B |\n| --- | --- |\n| 1 | 2 |');});
+
+test('Authenticated BI request sends conversation ID and bearer token',async()=>{
+  const m=new Map([['insyra.session','session-test']]);
+  globalThis.sessionStorage={getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+  try{
+    globalThis.fetch=async(url,options)=>{assert.equal(options.headers.Authorization,'Bearer session-test');assert.equal(JSON.parse(options.body).conversation_id,'cid');return {ok:true,json:async()=>({status:'success',blocks:[],errors:[]})};};
+    await askAgent('Hello','sales.csv','cid');
+  } finally {delete globalThis.sessionStorage;}
+});
+test('Expired token is cleared',async()=>{
+  const m=new Map([['insyra.session','session-test']]);
+  globalThis.sessionStorage={getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+  try {mock({detail:'Expired'},401);await assert.rejects(askAssistant('Hello','sales.csv'));assert.equal(m.has('insyra.session'),false);}
+  finally {delete globalThis.sessionStorage;}
+});

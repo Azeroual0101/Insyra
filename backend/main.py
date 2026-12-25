@@ -1,180 +1,102 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from contextlib import asynccontextmanager
+from io import BytesIO
+from pathlib import Path
+from typing import Literal
+from uuid import UUID, uuid4
+import json, logging, os
+import pandas as pd
+from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, Response
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 from schemas.response import AgentResponse, AssistantResponse
-import logging
+from storage import db
+from storage.auth import router, current_user
+from langchain_core.messages import HumanMessage, AIMessage
 from graph.agent import graph
 from graph.assistant import assistant_graphe
-from langchain_core.messages import HumanMessage
-from fastapi.middleware.cors import CORSMiddleware
-from pathlib import Path
-import json 
-import os ,shutil
 
+logger=logging.getLogger(__name__)
+@asynccontextmanager
+async def lifespan(app):
+    db.init_db(); yield
+app=FastAPI(lifespan=lifespan)
+app.include_router(router)
+app.add_middleware(CORSMiddleware,allow_origins=os.getenv('INSYRA_CORS_ORIGINS','http://localhost:5173,http://127.0.0.1:5173').split(','),allow_credentials=False,allow_methods=['GET','POST','OPTIONS'],allow_headers=['Authorization','Content-Type'],expose_headers=['X-Conversation-ID'])
 
-BASE_DIR = Path(__file__).resolve().parent
-REG_DIR = BASE_DIR.parent / "register/reg.json"
-
-Upload_DIR = BASE_DIR.parent / "data"
-
-
-
-
-app = FastAPI()
-logger = logging.getLogger(__name__)
-
-def lire_datasets() -> list[dict]:
-    datasets = []
-
-    with open(REG_DIR, "r", encoding="utf-8") as file:
-        data = json.load(file)
-
-    for dataset_id, filename in data.items():
-
-        # Ignorer les datasets temporaires
-        if Path(filename).parts[0] == "temporary":
-            continue
-
-        datasets.append({
-            "id": dataset_id,
-            "name": filename
-        })
-
-    return datasets
-
-
-
-
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-#Validation of the user's request
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=12000)
-    dataset_id: str | None = None
-
-    @field_validator("message")
+    message:str=Field(min_length=1,max_length=12000)
+    dataset_id:str|None=Field(default=None,max_length=128)
+    conversation_id:UUID|None=None
+    @field_validator('message')
     @classmethod
-    def nonempty_message(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("Message cannot be blank")
+    def nonempty_message(cls,value):
+        if not value.strip(): raise ValueError('Message cannot be blank')
         return value.strip()
 
+def history_messages(turns, dataset_id):
+    # Only the most recent exchanges for the current dataset; bounded context.
+    result=[]
+    for turn in turns:
+        if turn['dataset_id']!=dataset_id: continue
+        response=turn['response']
+        summary=response.get('message') or '\n'.join(b.get('content','') for b in response.get('blocks',[]) if b.get('type')=='text')
+        # Keep chart parameters / column names, but not bulk data or old tool calls.
+        compact={k:response[k] for k in ('recommendations',) if k in response}
+        if 'blocks' in response: compact['blocks']=[{k:v for k,v in b.items() if k not in ('data','rows','content')} for b in response['blocks'] if b.get('type')!='text']
+        result.extend([HumanMessage(content=turn['question'][:4000]), AIMessage(content=(summary+'\n'+json.dumps(compact,ensure_ascii=False))[:4000])])
+    return result
 
-
-
-
-
-@app.post("/api/chat/", response_model=AgentResponse)
-@app.post("/api/chat", response_model=AgentResponse, include_in_schema=False)
-def  chat(request: ChatRequest):
-    message = request.message
-    dataset_id = request.dataset_id
-
-    initial_state = {
-        "messages": [HumanMessage(content=message)],
-        "dataset_id": dataset_id,
-        "tool_results": [],
-        "final_response": None
-    }
-
+def run_chat(request,user,kind,response):
+    owner=user['id']; cid=str(request.conversation_id or uuid4()); selected=request.dataset_id or None
     try:
-        result = graph.invoke(initial_state, config={"recursion_limit": 24})
-        return AgentResponse.model_validate(result["final_response"])
+        name=db.dataset(owner,selected)['name'] if selected else None
+        exists=db.prepare_conversation(owner,cid,kind,selected)
+        prior=db.turns(owner,cid,limit=6) if exists else []
+    except db.NotFound as e: raise HTTPException(404,str(e)) from e
+    state={'messages':[*history_messages(prior,selected),HumanMessage(content=request.message)],'dataset_id':selected,'tool_results':[],'final_response':None}
+    if kind=='assistant': state['error']=None
+    try:
+        with db.owner_scope(owner):
+            result=(graph if kind=='bi' else assistant_graphe).invoke(state,config={'recursion_limit':24})
+        model=(AgentResponse if kind=='bi' else AssistantResponse).model_validate(result['final_response'])
+        db.save_turn(owner,cid,kind,selected,name,request.message,model.model_dump(mode='json'))
+        response.headers["X-Conversation-ID"]=cid
+        return model
+    except db.NotFound as e: raise HTTPException(404,str(e)) from e
     except Exception:
-        logger.exception("BI agent execution failed")
-        raise HTTPException(status_code=502, detail="BI agent could not complete the request. Please retry.")
+        logger.exception('Agent execution or persistence failed')
+        raise HTTPException(502,'Agent could not complete the request. Please retry.')
 
-@app.get("/api/datasets")
-def test_app():
-    return {"datasets": lire_datasets()}
+@app.post('/api/chat/',response_model=AgentResponse)
+@app.post('/api/chat',response_model=AgentResponse,include_in_schema=False)
+def chat(request:ChatRequest,response:Response,user=Depends(current_user)): return run_chat(request,user,'bi',response)
 
+@app.post('/api/dashboard-assistant/chat',response_model=AssistantResponse)
+def assistant(request:ChatRequest,response:Response,user=Depends(current_user)): return run_chat(request,user,'assistant',response)
 
+@app.get('/api/datasets')
+def list_datasets(user=Depends(current_user)): return {'datasets':db.datasets(user['id'])}
 
-
-@app.post("/api/upload")
-def upload_datasets(file: UploadFile = File(...)):
-
-    filename = os.path.basename(file.filename or "")
-
-    if not filename.lower().endswith(".csv"):
-        raise HTTPException(
-            status_code=400,
-            detail="Only CSV files are supported"
-        )
-
-    Upload_DIR.mkdir(parents=True, exist_ok=True)
-
-    destination = Upload_DIR / filename
-
-    if destination.exists():
-        raise HTTPException(
-            status_code=409,
-            detail="A dataset with this filename already exists"
-        )
-
+@app.post('/api/upload')
+def upload_datasets(file:UploadFile=File(...),user=Depends(current_user)):
     try:
-        with open(destination, "wb") as output:
-            output.write(file.file.read())
+        filename=Path((file.filename or '').replace('\\','/')).name
+        if not filename.lower().endswith('.csv') or len(filename)>255: raise HTTPException(400,'Only CSV files are supported')
+        content=file.file.read(db.MAX_UPLOAD+1)
+        if len(content)>db.MAX_UPLOAD: raise HTTPException(413,'Maximum dataset size is 20 MiB')
+        try: df=pd.read_csv(BytesIO(content))
+        except (ValueError,UnicodeError,pd.errors.ParserError) as e: raise HTTPException(422,'Invalid CSV file') from e
+        metadata={'row_count':len(df),'column_count':len(df.columns),'columns':df.columns.tolist(),'dtypes':df.dtypes.astype(str).to_dict()}
+        dataset_id=db.save_dataset(user['id'],filename,'csv',content,metadata)
+        return {'dataset_id':dataset_id,'filename':filename,'message':'Dataset uploaded successfully',**metadata,'size_bytes':len(content),'format':'csv'}
+    finally: file.file.close()
 
-        # Read registry
-        with open(REG_DIR, "r", encoding="utf-8") as f:
-            registry = json.load(f)
+@app.get('/api/conversations')
+def conversations(kind:Literal['bi','assistant']|None=None,user=Depends(current_user)): return {'conversations':db.list_conversations(user['id'],kind)}
 
-        # Use filename as dataset ID
-        dataset_id = filename
-
-        # Register dataset
-        registry[dataset_id] = filename
-
-        with open(REG_DIR, "w", encoding="utf-8") as f:
-            json.dump(registry, f, indent=4, ensure_ascii=False)
-
-        return {
-            "dataset_id": dataset_id,
-            "filename": filename,
-            "message": "Dataset uploaded successfully"
-        }
-
-    except Exception as e:
-        if destination.exists():
-            destination.unlink()
-
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
-
-    finally:
-        file.file.close()
-
-@app.post("/api/dashboard-assistant/chat", response_model=AssistantResponse)
-def assistant(request: ChatRequest):
-    message = request.message
-    dataset_id = request.dataset_id
-
-    AssistantState = {
-         "messages": [HumanMessage(content=message)],
-         "dataset_id": dataset_id,
-         "tool_results": [],
-         "final_response" : None,
-         "error" : None
-    }
-
+@app.get('/api/conversations/{conversation_id}')
+def conversation(conversation_id:UUID,user=Depends(current_user)):
     try:
-        response = assistant_graphe.invoke(AssistantState, config={"recursion_limit": 24})
-        return AssistantResponse.model_validate(response["final_response"])
-    except Exception:
-        logger.exception("Dashboard Assistant execution failed")
-        raise HTTPException(status_code=502, detail="Dashboard Assistant could not complete the request. Please retry.")
-
-
+        cid=str(conversation_id)
+        return {**db.conversation(user['id'],cid),'turns':db.turns(user['id'],cid)}
+    except db.NotFound as e: raise HTTPException(404,str(e)) from e

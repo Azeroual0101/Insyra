@@ -1,3 +1,4 @@
+from tools.utils_pilotage.utils import scoped_registry
 
 from pathlib import Path
 import json
@@ -13,8 +14,6 @@ from tools.utils_pilotage.exceptions import (
 )
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-REG_DIR = ROOT_DIR / "register" / "reg.json"
 
 
 @tool
@@ -59,8 +58,7 @@ def get_dataset_info(dataset_id: str) -> str:
 
     # 2. Read dataset name
     try:
-        with REG_DIR.open("r", encoding="utf-8") as f:
-            registry = json.load(f)
+        registry = scoped_registry()
 
         filename = registry.get(dataset_id)
 

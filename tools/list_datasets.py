@@ -1,10 +1,9 @@
+from tools.utils_pilotage.utils import scoped_registry
 from pathlib import Path
 from langchain_core.tools import tool
 import json 
 from schemas.tool_result import ToolResult, ToolError
-BASE_DIR = Path(__file__).resolve().parent
 
-REG_DIR = BASE_DIR.parent / "register" / "reg.json"
 
 
 
@@ -29,8 +28,7 @@ def list_datasets() -> str:
         ).model_dump_json()
     
     try:
-        with open(REG_DIR, "r", encoding="utf-8") as f:
-            registry = json.load(f)
+        registry = scoped_registry()
         result = ToolResult(
             status = "success",
             tool_name = "list_datasets",

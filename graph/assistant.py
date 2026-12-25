@@ -49,7 +49,7 @@ def route_after_chat(state: AssistantState):
 
 def response_node(state: AssistantState):
     results = state.get('tool_results', [])
-    question = next((m.content for m in state['messages'] if isinstance(m, HumanMessage)), '')
+    question = next((m.content for m in reversed(state['messages']) if isinstance(m, HumanMessage)), '')
     context = {'question': question, 'dataset_id': state['dataset_id'],
                'draft': state['messages'][-1].content, 'tool_results': results}
     base = [SystemMessage(content=SYSTEM_PROMPT_RESPONSE), HumanMessage(content=json.dumps(context, ensure_ascii=False))]
